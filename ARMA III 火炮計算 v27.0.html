@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARMA III 火砲射擊諸元計算機 v27.0</title>
+    <style>
+        :root {
+            --bg: #0c121c;
+            --bg-panel: #131c2a;
+            --bg-sub: #182334;
+            --bg-input: #0e1622;
+            --border: #26354b;
+            --border-hover: #384e6e;
+
+            --primary: #38bdf8;
+            --primary-strong: #0284c7;
+            --primary-grad-top: #2563eb;
+            --primary-grad-bot: #0284c7;
+            --primary-soft: rgba(56, 189, 248, 0.13);
+
+            --emerald: #34d399;
+            --emerald-soft: rgba(52, 211, 153, 0.12);
+
+            --slate-bright: #e2e8f0;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+
+            --danger: #f87171;
+            --danger-soft: rgba(248, 113, 113, 0.13);
+
+            --mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', 'SFMono-Regular', monospace;
+            --sans: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: var(--sans);
+            background-color: var(--bg);
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.10) 0%, transparent 45%),
+                radial-gradient(circle at 88% 85%, rgba(52, 211, 153, 0.06) 0%, transparent 45%),
+                linear-gradient(rgba(148, 163, 184, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.025) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+            color: var(--text);
+            margin: 0;
+            min-height: 100vh;
+            padding: 24px 16px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .main-wrapper {
+            display: flex;
+            gap: 22px;
+            max-width: 1180px;
+            width: 100%;
+            align-items: flex-start;
+        }
+
+        .left-panel, .right-panel {
+            background: linear-gradient(180deg, rgba(21, 30, 45, 0.97) 0%, rgba(16, 23, 35, 0.99) 100%);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        }
+
+        .left-panel {
+            flex: 1.18;
+            min-width: 340px;
+            padding: 24px;
+        }
+
+        .right-panel {
+            flex: 1;
+            min-width: 320px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            position: sticky;
+            top: 24px;
+        }
+
+        @media (max-width: 920px) {
+            body { padding: 12px 10px; }
+            .main-wrapper { flex-direction: column; gap: 16px; }
+            .left-panel, .right-panel { width: 100%; min-width: 0; padding: 18px; position: static; }
+        }
+
+        /* 頂部標題列 */
+        .header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: var(--primary-soft);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 1.14rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            color: var(--text);
+        }
+
+        .brand-sub {
+            font-family: var(--mono);
+            font-size: 0.67rem;
+            color: var(--text-muted);
+            letter-spacing: 0.1em;
+            margin-top: 2px;
+        }
+
+        .ver-badge {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--primary);
+            background: var(--primary-soft);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            padding: 4px 10px;
+            border-radius: 999px;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+        }
+
+        /* 解算模式切換 */
+        .top-mode-switch {
+            background: var(--bg-input);
+            padding: 5px;
+            border-radius: 11px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .mode-tab {
+            padding: 10px 12px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            transition: all 0.16s ease;
+        }
+
+        .mode-tab:hover:not(.active) {
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .mode-tab.active {
+            background: linear-gradient(135deg, var(--primary-grad-top) 0%, var(--primary-grad-bot) 100%);
+            color: #ffffff;
+            border-color: rgba(56, 189, 248, 0.35);
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.32);
+        }
+
+        /* 區塊標題 */
+        .section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 18px 0 9px 0;
+        }
+
+        .section-head:first-of-type { margin-top: 4px; }
+
+        .label {
+            font-size: 0.8rem;
+            color: var(--slate-bright);
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+        }
+
+        .label::before {
+            content: '';
+            display: inline-block;
+            width: 3px;
+            height: 14px;
+            background: var(--primary);
+            border-radius: 2px;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+        }
+
+        /* 按鈕網格 */
+        .wpn-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+        }
+
+        @media (min-width: 540px) {
+            .wpn-grid { grid-template-columns: repeat(5, 1fr); }
+        }
+
+        .angle-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn {
+            padding: 11px 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-sub);
+            color: #cbd5e1;
+            cursor: pointer;
+            border-radius: 9px;
+            font-size: 0.83rem;
+            font-weight: 600;
+            font-family: var(--sans);
+            letter-spacing: 0.02em;
+            transition: all 0.15s ease;
+            text-align: center;
+        }
+
+        .btn:hover:not(:disabled):not(.active) {
+            border-color: var(--border-hover);
+            background: #202f46;
+            color: #ffffff;
+        }
+
+        .btn.active {
+            background: linear-gradient(135deg, var(--primary-grad-top) 0%, var(--primary-grad-bot) 100%) !important;
+            border-color: rgba(125, 211, 252, 0.45) !important;
+            color: #ffffff !important;
+            font-weight: 700;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.32;
+            cursor: not-allowed;
+        }
+
+        /* 裝藥號數區塊 */
+        .charge-section {
+            background: var(--bg-sub);
+            padding: 13px 14px;
+            border-radius: 11px;
+            border: 1px solid var(--border);
+        }
+
+        .auto-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border-hover);
+            background: var(--bg-input);
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .auto-pill.on {
+            background: var(--emerald-soft);
+            border-color: rgba(52, 211, 153, 0.4);
+            color: var(--emerald);
+        }
+
+        .charge-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+            gap: 6px;
+        }
+
+        .charge-btn {
+            padding: 9px 0;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 7px;
+            font-family: var(--mono);
+            font-size: 0.82rem;
+            font-weight: 700;
+            transition: all 0.14s ease;
+        }
+
+        .charge-btn:hover:not(.active) {
+            border-color: var(--border-hover);
+            color: var(--text);
+        }
+
+        .charge-btn.active {
+            background: linear-gradient(135deg, var(--primary-grad-top) 0%, var(--primary-grad-bot) 100%);
+            border-color: rgba(125, 211, 252, 0.45);
+            color: #ffffff;
+            box-shadow: 0 2px 10px rgba(2, 132, 199, 0.28);
+        }
+
+        .range-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+            padding-top: 9px;
+            border-top: 1px dashed var(--border);
+            font-family: var(--mono);
+            font-size: 0.76rem;
+            color: var(--primary);
+        }
+
+        .vel-tag { color: var(--text-muted); }
+
+        /* 輸入面板與欄位 */
+        .panel {
+            background: var(--bg-sub);
+            padding: 14px;
+            border-radius: 11px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        .input-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .grid-pair-wrap {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 8px;
+            align-items: end;
+        }
+
+        @media (max-width: 520px) {
+            .input-row-2 { grid-template-columns: 1fr; }
+            .grid-pair-wrap { grid-template-columns: 1fr; }
+            .swap-btn { width: 100%; height: 34px !important; }
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .field-label {
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .field-hint {
+            font-size: 0.68rem;
+            color: var(--text-dim);
+            font-weight: 500;
+        }
+
+        .input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        input {
+            width: 100%;
+            padding: 11px 44px 11px 13px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 8px;
+            font-family: var(--mono);
+            font-size: 1.04rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        input.no-unit { padding-right: 13px; }
+
+        input::placeholder {
+            color: #475569;
+            font-family: var(--sans);
+            font-weight: 400;
+            font-size: 0.88rem;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+            outline: none;
+        }
+
+        .unit-badge {
+            position: absolute;
+            right: 12px;
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            pointer-events: none;
+            user-select: none;
+        }
+
+        #inCustomV {
+            border: 1.5px solid rgba(56, 189, 248, 0.5);
+            color: var(--primary);
+            text-align: center;
+        }
+
+        .swap-btn {
+            height: 43px;
+            width: 38px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-input);
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .swap-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: var(--primary-soft);
+        }
+
+        .grid-delta-info {
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            color: var(--emerald);
+            background: var(--emerald-soft);
+            border: 1px solid rgba(52, 211, 153, 0.24);
+            border-radius: 7px;
+            padding: 7px 11px;
+            margin-top: 10px;
+            display: none;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .reset-btn {
+            width: 100%;
+            padding: 9px;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            transition: all 0.15s ease;
+        }
+
+        .reset-btn:hover {
+            border-color: rgba(248, 113, 113, 0.5);
+            color: var(--danger);
+            background: var(--danger-soft);
+        }
+
+        /* 右側射擊諸元面板 */
+        .result-box {
+            background: #0b111a;
+            padding: 20px;
+            border-radius: 13px;
+            border: 1px solid var(--border);
+            border-top: 3px solid var(--primary);
+            box-shadow: inset 0 1px 24px rgba(0, 0, 0, 0.45);
+        }
+
+        .hud-status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid #1c293b;
+            font-size: 0.78rem;
+        }
+
+        .hud-wpn-tag {
+            color: var(--slate-bright);
+            font-weight: 700;
+            letter-spacing: 0.03em;
+        }
+
+        .hud-dist-pill {
+            font-family: var(--mono);
+            color: var(--primary);
+            background: var(--primary-soft);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            padding: 4px 10px;
+            border-radius: 7px;
+            font-weight: 700;
+            font-size: 0.82rem;
+        }
+
+        .hud-main-grid {
+            display: grid;
+            grid-template-columns: 1fr 124px;
+            gap: 14px;
+            align-items: stretch;
+        }
+
+        @media (max-width: 440px) {
+            .hud-main-grid { grid-template-columns: 1fr; }
+            .compass-card { width: 100% !important; padding: 12px 6px; }
+        }
+
+        .telemetry-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tele-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid #1c293b;
+            border-left: 3px solid var(--primary);
+            border-radius: 9px;
+            padding: 11px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .tele-card.azi-card { border-left-color: var(--emerald); }
+        .tele-card.tof-card { border-left-color: #94a3b8; }
+        .tele-card.is-error {
+            border-color: rgba(248, 113, 113, 0.4);
+            border-left-color: var(--danger);
+            background: var(--danger-soft);
+        }
+
+        .tele-title {
+            font-size: 0.8rem;
+            color: var(--slate-bright);
+            font-weight: 600;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .tele-sub {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--text-dim);
+            font-weight: 500;
+            letter-spacing: 0.04em;
+        }
+
+        .res-val {
+            font-family: var(--mono);
+            color: var(--primary);
+            font-weight: 800;
+            font-size: 2.1rem;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 20px rgba(56, 189, 248, 0.22);
+        }
+
+        .res-val.error-text {
+            font-family: var(--sans);
+            color: var(--danger);
+            font-size: 1.15rem;
+            text-shadow: none;
+        }
+
+        .azi-group { text-align: right; }
+
+        .azi-val {
+            font-family: var(--mono);
+            color: var(--emerald);
+            font-weight: 800;
+            font-size: 1.7rem;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 18px rgba(52, 211, 153, 0.2);
+        }
+
+        .azi-deg {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .tof-val {
+            font-family: var(--mono);
+            color: var(--text);
+            font-weight: 700;
+            font-size: 1.35rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 方位羅盤 */
+        .compass-card {
+            width: 124px;
+            background: rgba(255, 255, 255, 0.015);
+            border: 1px solid #1c293b;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 6px;
+        }
+
+        .compass-caption {
+            font-family: var(--mono);
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }
+
+        /* 射擊諸元紀錄 */
+        .memory-box {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        .mem-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .mem-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .save-btn {
+            flex: 1;
+            background: linear-gradient(135deg, var(--primary-grad-top) 0%, var(--primary-grad-bot) 100%);
+            color: #ffffff;
+            border: 1px solid rgba(125, 211, 252, 0.35);
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.9rem;
+            letter-spacing: 0.04em;
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.25);
+        }
+
+        .save-btn:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+
+        .save-btn:active { transform: translateY(0); }
+
+        .clear-mem-btn {
+            padding: 0 14px;
+            background: var(--bg-sub);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-weight: 600;
+            transition: all 0.15s ease;
+        }
+
+        .clear-mem-btn:hover {
+            border-color: rgba(248, 113, 113, 0.45);
+            color: var(--danger);
+            background: var(--danger-soft);
+        }
+
+        .mem-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .mem-empty {
+            text-align: center;
+            padding: 20px 12px;
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+            color: var(--text-dim);
+            font-size: 0.8rem;
+        }
+
+        .mem-item {
+            background: var(--bg-sub);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--primary);
+            padding: 10px 12px;
+            border-radius: 9px;
+            transition: border-color 0.15s ease;
+        }
+
+        .mem-item:hover { border-color: var(--border-hover); }
+
+        .mem-item-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 7px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        .mem-del-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-dim);
+            cursor: pointer;
+            font-size: 0.82rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            line-height: 1;
+        }
+
+        .mem-del-btn:hover {
+            color: var(--danger);
+            background: var(--danger-soft);
+        }
+
+        .mem-data-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr 1fr 0.9fr;
+            gap: 6px;
+            text-align: center;
+        }
+
+        .cell-label {
+            display: block;
+            font-size: 0.65rem;
+            color: var(--text-dim);
+            margin-bottom: 2px;
+        }
+
+        .cell-val {
+            font-family: var(--mono);
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-wrapper">
+    <div class="left-panel">
+        <div class="header-bar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="8"></circle>
+                        <line x1="12" y1="2" x2="12" y2="6"></line>
+                        <line x1="12" y1="18" x2="12" y2="22"></line>
+                        <line x1="2" y1="12" x2="6" y2="12"></line>
+                        <line x1="18" y1="12" x2="22" y2="12"></line>
+                        <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="brand-title">ARMA III 火砲射擊諸元計算機</h2>
+                    <div class="brand-sub">ARTILLERY FIRE CONTROL COMPUTER</div>
+                </div>
+            </div>
+            <span class="ver-badge">v27.0</span>
+        </div>
+
+        <div class="top-mode-switch">
+            <button id="tabDist" class="mode-tab active" onclick="switchInputMode('dist')">距離解算</button>
+            <button id="tabGrid" class="mode-tab" onclick="switchInputMode('grid')">座標解算</button>
+        </div>
+
+        <div class="section-head">
+            <div class="label">1. 火砲型號</div>
+        </div>
+        <div class="wpn-grid">
+            <button class="btn wpn-btn" onclick="setW('MK6', this)">Mk6</button>
+            <button class="btn wpn-btn" onclick="setW('M252', this)">M252</button>
+            <button class="btn wpn-btn" onclick="setW('R2B14', this)">2B14</button>
+            <button class="btn wpn-btn" onclick="setW('Seara', this)">Seara</button>
+            <button class="btn wpn-btn" onclick="setW('R2A18M', this)">2A18M</button>
+            <button class="btn wpn-btn" onclick="setW('R2S3M1', this)">2S3M1</button>
+            <button class="btn wpn-btn" onclick="setW('M119', this)">M119</button>
+            <button class="btn wpn-btn" onclick="setW('SELF', this)">155 自走砲</button>
+            <button class="btn wpn-btn" onclick="setW('OTHER', this)">自訂初速</button>
+        </div>
+
+        <div id="chargeArea">
+            <div class="section-head">
+                <div class="label">2. 裝藥號數</div>
+                <button id="autoChargeBtn" class="auto-pill on" onclick="toggleAutoCharge()" title="切換自動或手動固定裝藥號數">自動選取裝藥</button>
+            </div>
+            <div class="charge-section">
+                <div id="cArea" class="charge-grid"></div>
+                <div class="range-bar">
+                    <span id="rDisp">有效射程: ---</span>
+                    <span id="vDisp" class="vel-tag">砲口初速: ---</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="customVArea" style="display:none;">
+            <div class="section-head">
+                <div class="label">2. 自訂砲口初速</div>
+            </div>
+            <div class="panel">
+                <div class="field">
+                    <div class="field-label"><span>砲口初速</span><span class="field-hint">彈藥初速值</span></div>
+                    <div class="input-wrap">
+                        <input type="number" id="inCustomV" placeholder="輸入初速 (例如: 200)" oninput="runLogic()">
+                        <span class="unit-badge">m/s</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-head">
+            <div class="label">3. 射界選擇</div>
+        </div>
+        <div class="angle-grid">
+            <button id="mode_hi" class="btn mode-btn" onclick="setM('hi')">高射界（曲射）</button>
+            <button id="mode_lo" class="btn mode-btn" onclick="setM('lo')">低射界（低伸）</button>
+        </div>
+
+        <div class="section-head">
+            <div class="label">4. 目標諸元</div>
+        </div>
+        <div class="panel">
+            <div id="panelDist">
+                <div class="field">
+                    <div class="field-label"><span>水平距離</span><span class="field-hint">陣地至目標平面距離</span></div>
+                    <div class="input-wrap">
+                        <input type="number" id="inDist" placeholder="例如: 1250" oninput="runLogic()">
+                        <span class="unit-badge">m</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="panelGrid" style="display:none;">
+                <div class="grid-pair-wrap">
+                    <div class="field">
+                        <div class="field-label"><span>砲陣地座標</span><span class="field-hint">6 / 8 / 10 碼</span></div>
+                        <div class="input-wrap">
+                            <input type="text" id="gridSelf" class="no-unit" placeholder="例如: 010010" oninput="runLogic()">
+                        </div>
+                    </div>
+                    <button class="swap-btn" onclick="swapGrids()" title="對調砲陣地與目標座標">⇄</button>
+                    <div class="field">
+                        <div class="field-label"><span>目標座標</span><span class="field-hint">支援跨 000 網格</span></div>
+                        <div class="input-wrap">
+                            <input type="text" id="gridTgt" class="no-unit" placeholder="例如: 995020" oninput="runLogic()">
+                        </div>
+                    </div>
+                </div>
+                <div id="gridDeltaInfo" class="grid-delta-info"></div>
+            </div>
+
+            <div class="field">
+                <div class="field-label"><span>高低差（目標標高 − 陣地標高）</span><span class="field-hint">目標較高 + ／ 較低 −</span></div>
+                <div class="input-wrap">
+                    <input type="number" id="inAlt" placeholder="無高低差填 0 或留空" oninput="runLogic()">
+                    <span class="unit-badge">m</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="section-head">
+            <div class="label">5. 觀測修正</div>
+        </div>
+        <div class="panel">
+            <div class="input-row-2">
+                <div class="field">
+                    <div class="field-label"><span>距離修正</span><span class="field-hint">增射 + ／ 減射 −</span></div>
+                    <div class="input-wrap">
+                        <input type="number" id="corrDist" placeholder="0" oninput="runLogic()">
+                        <span class="unit-badge">m</span>
+                    </div>
+                </div>
+                <div class="field">
+                    <div class="field-label"><span>方向修正</span><span class="field-hint">左修 − ／ 右修 +</span></div>
+                    <div class="input-wrap">
+                        <input type="number" id="corrSide" placeholder="0" oninput="runLogic()">
+                        <span class="unit-badge">m</span>
+                    </div>
+                </div>
+            </div>
+            <button class="reset-btn" onclick="resetCorr()">清除觀測修正量</button>
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <div class="result-box">
+            <div class="hud-status-bar">
+                <span class="hud-wpn-tag" id="outWpnStatus">Mk6 · 0 號裝藥 · 高射界</span>
+                <span class="hud-dist-pill">射擊距離 <span id="outRealDist">0.0 m</span></span>
+            </div>
+
+            <div class="hud-main-grid">
+                <div class="telemetry-stack">
+                    <div class="tele-card" id="elevCard">
+                        <div class="tele-title">
+                            <span>射角（仰角）</span>
+                            <span class="tele-sub">單位：密位 (mil)</span>
+                        </div>
+                        <span class="res-val" id="outMil">---</span>
+                    </div>
+
+                    <div class="tele-card azi-card">
+                        <div class="tele-title">
+                            <span>射擊方位角</span>
+                            <span class="tele-sub">6400 密位制</span>
+                        </div>
+                        <div class="azi-group">
+                            <div class="azi-val" id="outAzi">---</div>
+                            <div class="azi-deg" id="outAziDeg">---°</div>
+                        </div>
+                    </div>
+
+                    <div class="tele-card tof-card">
+                        <div class="tele-title">
+                            <span>彈道飛行時間</span>
+                            <span class="tele-sub">彈丸滯空秒數</span>
+                        </div>
+                        <span class="tof-val"><span id="outTime">0</span> 秒</span>
+                    </div>
+                </div>
+
+                <div class="compass-card">
+                    <svg width="104" height="104" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="42" fill="none" stroke="#243449" stroke-width="1.5"/>
+                        <circle cx="50" cy="50" r="28" fill="none" stroke="#1b2838" stroke-width="1" stroke-dasharray="2 3"/>
+                        <line x1="50" y1="8" x2="50" y2="92" stroke="#1a2636" stroke-width="1"/>
+                        <line x1="8" y1="50" x2="92" y2="50" stroke="#1a2636" stroke-width="1"/>
+                        <text x="50" y="16" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace" font-weight="bold">N</text>
+                        <text x="87" y="53" text-anchor="middle" fill="#64748b" font-size="7" font-family="monospace">E</text>
+                        <text x="50" y="90" text-anchor="middle" fill="#64748b" font-size="7" font-family="monospace">S</text>
+                        <text x="13" y="53" text-anchor="middle" fill="#64748b" font-size="7" font-family="monospace">W</text>
+                        <g id="compassNeedle" transform="rotate(0 50 50)" opacity="0.2">
+                            <line x1="50" y1="50" x2="50" y2="19" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+                            <polygon points="50,14 46,23 54,23" fill="#34d399"/>
+                        </g>
+                        <circle cx="50" cy="50" r="3.2" fill="#38bdf8"/>
+                    </svg>
+                    <div class="compass-caption" id="compassLabel">無方位資料</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="memory-box">
+            <div class="mem-actions">
+                <button class="save-btn" onclick="saveM()">＋ 紀錄當前射擊諸元</button>
+                <button class="clear-mem-btn" onclick="clearAllM()" title="清空所有已儲存紀錄">清空</button>
+            </div>
+            <div id="memList" class="mem-list"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const DATA = {
+        'MK6': { name: 'Mk6', v: [70, 140, 200] },
+        'M252': { name: 'M252', v: [40, 80, 120, 160, 200] },
+        'R2B14': { name: '2B14', v: [73.8, 147.7, 211] },
+        'Seara': { name: 'Seara', v: [114.8, 130.1, 148.8, 170.0, 193.8, 221.9, 255.0, 289.9, 329.8, 374.0, 420.8, 476.0, 543.2, 629.0, 715.7, 816.0] },
+        'R2A18M': { name: '2A18M', v: [179.4, 220.8, 269.1, 303.6, 345.0, 389.2] },
+        'R2S3M1': { name: '2S3M1', v: [167.7, 195.2, 226.6, 262.0, 307.9, 353.7, 415.3] },
+        'M119': { name: 'M119', v: [153.9, 243.0, 388.8] },
+        'SELF': { name: '155 自走砲', v: [153.9, 243.0, 388.8, 648.2, 810.0] },
+        'OTHER': { name: '自訂初速', v: [0] }
+    };
+
+    let curW = 'MK6', curM = 'hi', curC = 0, curInMode = 'dist', autoCharge = true;
+    let memory = [], memSeq = 0;
+
+    function getRange(v) {
+        if (v === 0) return [0, 99999];
+        const g = 9.80665;
+        return [Math.floor(v * 0.4), Math.floor((v * v) / g)];
+    }
+
+    function setW(w, el) {
+        curW = w; curC = 0; autoCharge = true;
+        document.querySelectorAll('.wpn-btn').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+
+        document.getElementById('chargeArea').style.display = (w === 'OTHER' ? 'none' : 'block');
+        document.getElementById('customVArea').style.display = (w === 'OTHER' ? 'block' : 'none');
+
+        const loBtn = document.getElementById('mode_lo');
+        loBtn.disabled = (w === 'MK6');
+        if (w === 'MK6') curM = 'hi';
+        syncAutoPill();
+        updateUI();
+    }
+
+    function toggleAutoCharge() {
+        autoCharge = !autoCharge;
+        syncAutoPill();
+        runLogic();
+    }
+
+    function syncAutoPill() {
+        const btn = document.getElementById('autoChargeBtn');
+        btn.classList.toggle('on', autoCharge);
+        btn.innerText = autoCharge ? '自動選取裝藥' : '手動固定裝藥';
+    }
+
+    function switchInputMode(m) {
+        curInMode = m;
+        document.getElementById('panelDist').style.display = (m === 'dist' ? 'block' : 'none');
+        document.getElementById('panelGrid').style.display = (m === 'grid' ? 'block' : 'none');
+        document.getElementById('tabDist').classList.toggle('active', m === 'dist');
+        document.getElementById('tabGrid').classList.toggle('active', m === 'grid');
+        runLogic();
+    }
+
+    function swapGrids() {
+        const gSelf = document.getElementById('gridSelf');
+        const gTgt = document.getElementById('gridTgt');
+        const tmp = gSelf.value;
+        gSelf.value = gTgt.value;
+        gTgt.value = tmp;
+        runLogic();
+    }
+
+    function setM(m) {
+        if (curW === 'MK6' && m === 'lo') return;
+        curM = m;
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.id.includes(m)));
+        buildC(); runLogic();
+    }
+
+    function updateUI() {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.id.includes(curM)));
+        buildC(); runLogic();
+    }
+
+    function buildC() {
+        const area = document.getElementById('cArea'); area.innerHTML = '';
+        if (curW === 'OTHER') return;
+
+        DATA[curW].v.forEach((v, i) => {
+            const b = document.createElement('button');
+            b.className = 'charge-btn' + (i === curC ? ' active' : '');
+            b.innerText = i;
+            b.onclick = () => {
+                curC = i;
+                autoCharge = false;
+                syncAutoPill();
+                buildC();
+                runLogic();
+            };
+            area.appendChild(b);
+        });
+        const v = DATA[curW].v[curC];
+        const r = getRange(v);
+        document.getElementById('rDisp').innerText = `有效射程: ${r[0]} – ${r[1]} m`;
+        document.getElementById('vDisp').innerText = `砲口初速: ${v} m/s`;
+    }
+
+    function resetCorr() {
+        document.getElementById('corrDist').value = '';
+        document.getElementById('corrSide').value = '';
+        runLogic();
+    }
+
+    const GRID_MOD = 100000;
+
+    function wrapDelta(d) {
+        d = ((d % GRID_MOD) + GRID_MOD) % GRID_MOD;
+        return d > GRID_MOD / 2 ? d - GRID_MOD : d;
+    }
+
+    function parseG(s) {
+        if (!s) return null;
+        const str = s.trim();
+        const signedMatch = str.match(/^(-?\d{3,5})(?:[\s,\/]+(-?\d{3,5})|(-\d{3,5}))$/);
+        if (signedMatch && (str.startsWith('-') || (signedMatch[2] && signedMatch[2].startsWith('-')))) {
+            const t1 = signedMatch[1], t2 = signedMatch[2] || signedMatch[3];
+            const d1 = t1.replace('-', ''), d2 = t2.replace('-', '');
+            if (d1.length !== d2.length) return null;
+            const mul = d1.length === 3 ? 100 : (d1.length === 4 ? 10 : 1);
+            return {
+                x: (t1.startsWith('-') ? -1 : 1) * parseInt(d1, 10) * mul,
+                y: (t2.startsWith('-') ? -1 : 1) * parseInt(d2, 10) * mul
+            };
+        }
+        if (str.startsWith('-') || /[\s,\/]-/.test(str)) return null;
+
+        let n = str.replace(/[^0-9]/g, '');
+        if (n.length < 6 || n.length > 10 || n.length % 2 !== 0) return null;
+        let half = n.length / 2;
+        let mul = n.length === 6 ? 100 : (n.length === 8 ? 10 : 1);
+        return { x: parseInt(n.substring(0, half), 10) * mul, y: parseInt(n.substring(half), 10) * mul };
+    }
+
+    function updateCompass(aziMil) {
+        const needle = document.getElementById('compassNeedle');
+        const label = document.getElementById('compassLabel');
+        if (aziMil === null) {
+            needle.setAttribute('opacity', '0.2');
+            needle.setAttribute('transform', 'rotate(0 50 50)');
+            label.innerText = '無方位資料';
+            document.getElementById('outAziDeg').innerText = '---°';
+        } else {
+            const deg = (aziMil * 360) / 6400;
+            needle.setAttribute('opacity', '1');
+            needle.setAttribute('transform', `rotate(${deg.toFixed(1)} 50 50)`);
+            label.innerText = `方位 ${deg.toFixed(1)}°`;
+            document.getElementById('outAziDeg').innerText = `${deg.toFixed(1)}°`;
+        }
+    }
+
+    function updateStatusHeader() {
+        const wLabel = DATA[curW].name;
+        const cLabel = curW === 'OTHER' ? `初速 ${document.getElementById('inCustomV').value || 0} m/s` : `${curC} 號裝藥`;
+        const mLabel = curM === 'hi' ? '高射界' : '低射界';
+        document.getElementById('outWpnStatus').innerText = `${wLabel} · ${cLabel} · ${mLabel}`;
+    }
+
+    function runLogic() {
+        let x = 0, y = 0, baseAzi = null;
+        const deltaBox = document.getElementById('gridDeltaInfo');
+
+        if (curInMode === 'grid') {
+            const s = parseG(document.getElementById('gridSelf').value);
+            const t = parseG(document.getElementById('gridTgt').value);
+            y = parseFloat(document.getElementById('inAlt').value) || 0;
+            if (s && t) {
+                const dx = wrapDelta(t.x - s.x), dy = wrapDelta(t.y - s.y);
+                x = Math.sqrt(dx * dx + dy * dy);
+                baseAzi = (Math.atan2(dx, dy) * (3200 / Math.PI) + 6400) % 6400;
+                const dirX = dx > 0 ? '東' : (dx < 0 ? '西' : '');
+                const dirY = dy > 0 ? '北' : (dy < 0 ? '南' : '');
+                deltaBox.style.display = 'flex';
+                deltaBox.innerHTML = `<span>東距 ΔE: ${dx >= 0 ? '+' : ''}${dx} m ${dirX ? '(' + dirX + ')' : ''}</span><span>北距 ΔN: ${dy >= 0 ? '+' : ''}${dy} m ${dirY ? '(' + dirY + ')' : ''}</span>`;
+            } else {
+                deltaBox.style.display = 'none';
+            }
+        } else {
+            deltaBox.style.display = 'none';
+            x = parseFloat(document.getElementById('inDist').value) || 0;
+            y = parseFloat(document.getElementById('inAlt').value) || 0;
+        }
+
+        const cD = parseFloat(document.getElementById('corrDist').value) || 0;
+        const cL = parseFloat(document.getElementById('corrSide').value) || 0;
+        const fX = x + cD;
+        document.getElementById('outRealDist').innerText = `${fX.toFixed(1)} m`;
+
+        if (baseAzi !== null && x > 0) {
+            let off = Math.atan2(cL, x) * (3200 / Math.PI);
+            const finalAzi = ((Math.round(baseAzi + off) % 6400 + 6400) % 6400);
+            document.getElementById('outAzi').innerText = finalAzi.toString();
+            updateCompass(finalAzi);
+        } else {
+            document.getElementById('outAzi').innerText = "---";
+            updateCompass(null);
+        }
+
+        if (fX <= 0) { updateStatusHeader(); resetResult(); return; }
+
+        const g = 9.80665;
+
+        if (curW !== 'OTHER' && autoCharge) {
+            const vList = DATA[curW].v;
+            let picked = vList.length - 1;
+            for (let i = 0; i < vList.length; i++) {
+                const vi = vList[i], r = getRange(vi);
+                const dTest = Math.pow(vi, 4) - g * (g * fX * fX + 2 * y * vi * vi);
+                if (fX >= r[0] && dTest >= 0) {
+                    picked = i;
+                    break;
+                }
+            }
+            if (curC !== picked) { curC = picked; buildC(); }
+        }
+
+        updateStatusHeader();
+
+        let v = curW === 'OTHER' ? parseFloat(document.getElementById('inCustomV').value) : DATA[curW].v[curC];
+        if (!v) { resetResult(); return; }
+
+        const v2 = v * v, disc = Math.pow(v, 4) - g * (g * fX * fX + 2 * y * v2);
+        const outMilEl = document.getElementById('outMil');
+        const elevCard = document.getElementById('elevCard');
+
+        if (disc < 0) {
+            outMilEl.innerText = "超出射程";
+            outMilEl.classList.add('error-text');
+            elevCard.classList.add('is-error');
+            document.getElementById('outTime').innerText = "0";
+            return;
+        }
+
+        outMilEl.classList.remove('error-text');
+        elevCard.classList.remove('is-error');
+
+        const ang = Math.atan(curM === 'hi' ? (v2 + Math.sqrt(disc)) / (g * fX) : (v2 - Math.sqrt(disc)) / (g * fX));
+        outMilEl.innerText = (ang * 1018.59).toFixed(1);
+        document.getElementById('outTime').innerText = (fX / (v * Math.cos(ang))).toFixed(1);
+    }
+
+    function resetResult() {
+        const outMilEl = document.getElementById('outMil');
+        outMilEl.innerText = "---";
+        outMilEl.classList.remove('error-text');
+        document.getElementById('elevCard').classList.remove('is-error');
+        document.getElementById('outTime').innerText = "0";
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    function saveM() {
+        const mil = document.getElementById('outMil').innerText;
+        if (mil === "---" || mil === "超出射程" || mil === "ERROR") return;
+        const target = curInMode === 'grid'
+            ? document.getElementById('gridTgt').value.trim()
+            : document.getElementById('outRealDist').innerText.replace(' ', '');
+        const wLabel = DATA[curW].name;
+        const cLabel = curW === 'OTHER' ? `${document.getElementById('inCustomV').value} m/s` : `${curC} 號裝藥`;
+        const meta = `${wLabel} · ${cLabel} · ${curM === 'hi' ? '高射界' : '低射界'}`;
+
+        memory.push({
+            id: ++memSeq,
+            target,
+            meta,
+            dist: document.getElementById('outRealDist').innerText,
+            mil,
+            azi: document.getElementById('outAzi').innerText,
+            time: document.getElementById('outTime').innerText
+        });
+        if (memory.length > 8) memory.shift();
+        renderMem();
+    }
+
+    function removeM(id) {
+        memory = memory.filter(item => item.id !== id);
+        renderMem();
+    }
+
+    function clearAllM() {
+        memory = [];
+        renderMem();
+    }
+
+    function renderMem() {
+        const list = document.getElementById('memList');
+        if (memory.length === 0) {
+            list.innerHTML = `<div class="mem-empty">尚無已紀錄的射擊諸元</div>`;
+            return;
+        }
+        list.innerHTML = memory.slice().reverse().map(m => `
+            <div class="mem-item">
+                <div class="mem-item-top">
+                    <span>${escapeHtml(m.meta)} ｜ 射距 ${escapeHtml(m.dist)}</span>
+                    <button class="mem-del-btn" onclick="removeM(${m.id})" title="刪除此筆諸元">✕</button>
+                </div>
+                <div class="mem-data-grid">
+                    <div class="mem-data-cell"><span class="cell-label">目標</span><span class="cell-val">${escapeHtml(m.target)}</span></div>
+                    <div class="mem-data-cell"><span class="cell-label">射角 (mil)</span><span class="cell-val" style="color:var(--primary)">${escapeHtml(m.mil)}</span></div>
+                    <div class="mem-data-cell"><span class="cell-label">方位 (mil)</span><span class="cell-val" style="color:var(--emerald)">${escapeHtml(m.azi)}</span></div>
+                    <div class="mem-data-cell"><span class="cell-label">飛行時間</span><span class="cell-val">${escapeHtml(m.time)} 秒</span></div>
+                </div>
+            </div>`).join('');
+    }
+
+    window.onload = () => {
+        setW('MK6', document.querySelector('.wpn-btn'));
+        renderMem();
+    };
+</script>
+</body>
+</html>
